@@ -7118,3 +7118,16 @@ h3 {
     padding: 16px 12px;
   }
 }
+
+.cm-copied {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.cm-copied a {
+  margin-left: 6px;
+  color: var(--text);
+}

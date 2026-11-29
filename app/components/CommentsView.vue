@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { filterThreads, isQuestion, MAX_REPLY_CHARS, pastReplies, type CommentFilter, type CommentThread } from '~~/shared/comments'
+import { draftPrompt, filterThreads, isQuestion, MAX_REPLY_CHARS, pastReplies, type CommentFilter, type CommentThread } from '~~/shared/comments'
 
 type Inbox = {
   channelId: string
@@ -61,6 +61,7 @@ const noReply = ref(false)
 
 function start(t: CommentThread, withAi: boolean) {
   open.value = t.commentId
+  copiedFor.value = null
   text.value = ''
   hint.value = ''
   drafted.value = false
@@ -95,6 +96,29 @@ async function draft(t: CommentThread) {
     problem.value = messageOf(err)
   } finally {
     drafting.value = false
+  }
+}
+
+// Sin clave de la API: el pedido se copia para pegarlo en Claude (con tu plan) y traer la respuesta aquí.
+const copiedFor = ref<string | null>(null)
+async function copyForClaude(t: CommentThread) {
+  if (open.value !== t.commentId) start(t, false)
+  problem.value = ''
+  const { system, user } = draftPrompt({
+    channelTitle: data.value?.channelTitle ?? '',
+    videoTitle: data.value?.videos[t.videoId]?.title ?? '',
+    author: t.authorName,
+    comment: t.text,
+    thread: t.replies.filter((r) => r.authorChannelId === data.value?.channelId).map((r) => r.text),
+    examples: examples.value,
+    hint: hint.value,
+  })
+  try {
+    await navigator.clipboard.writeText(`${system}\n\n${user}`)
+    copiedFor.value = t.commentId
+    drafted.value = true
+  } catch {
+    problem.value = 'El navegador no dejó copiar. Vuelve a intentar.'
   }
 }
 
@@ -158,7 +182,7 @@ const initial = (name: string) => name.replace(/^@/, '').charAt(0).toUpperCase()
         <a class="button button-primary" :href="permissionHref">Dar permiso para responder</a>
       </div>
       <p v-if="!data.access.ai" class="banner">
-        Los borradores con IA todavía no están configurados: puedes escribir tus respuestas a mano.
+        Sin clave de IA por ahora: usa “Copiar para Claude”, pégalo en Claude con tu plan y trae la respuesta aquí para enviarla.
       </p>
 
       <div v-if="shown.length === 0" class="empty">
@@ -225,7 +249,11 @@ const initial = (name: string) => name.replace(/^@/, '').charAt(0).toUpperCase()
                 />
                 <p v-if="noReply" class="form-note">La IA sugiere no responder este comentario (parece spam u ofensivo). Puedes escribir igual si quieres.</p>
                 <p v-if="problem" class="form-error" role="alert">{{ problem }}</p>
-                <div v-if="data.access.ai" class="cm-hint">
+                <p v-if="copiedFor === t.commentId" class="cm-copied">
+                  Copiado. Pégalo en Claude, copia lo que te responda y pégalo en el cuadro de arriba.
+                  <a href="https://claude.ai/new" target="_blank" rel="noopener">Abrir Claude</a>
+                </p>
+                <div class="cm-hint">
                   <label class="sr-only" :for="`hint-${t.commentId}`">Indicación para la IA</label>
                   <input
                     :id="`hint-${t.commentId}`"
@@ -233,10 +261,13 @@ const initial = (name: string) => name.replace(/^@/, '').charAt(0).toUpperCase()
                     type="text"
                     maxlength="300"
                     placeholder="Indicación para la IA (opcional): más corto, invítalo al Discord…"
-                    @keydown.enter.prevent="draft(t)"
+                    @keydown.enter.prevent="data.access.ai ? draft(t) : copyForClaude(t)"
                   />
-                  <button class="button" type="button" :disabled="drafting" @click="draft(t)">
+                  <button v-if="data.access.ai" class="button" type="button" :disabled="drafting" @click="draft(t)">
                     {{ drafting ? 'Redactando…' : text ? 'Otro borrador' : 'Redactar con IA' }}
+                  </button>
+                  <button class="button" :class="{ 'link-button': data.access.ai }" type="button" @click="copyForClaude(t)">
+                    {{ copiedFor === t.commentId ? 'Copiar de nuevo' : 'Copiar para Claude' }}
                   </button>
                 </div>
                 <div class="cm-actions">
@@ -257,6 +288,7 @@ const initial = (name: string) => name.replace(/^@/, '').charAt(0).toUpperCase()
 
             <div v-else-if="t.canReply" class="cm-start">
               <button v-if="data.access.ai" class="button" type="button" @click="start(t, true)">Redactar con IA</button>
+              <button v-else class="button" type="button" @click="copyForClaude(t)">Copiar para Claude</button>
               <button class="link-button" type="button" @click="start(t, false)">Escribir respuesta</button>
             </div>
           </div>
