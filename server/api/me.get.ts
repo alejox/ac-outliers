@@ -13,6 +13,8 @@ export default defineEventHandler(async (event) => {
       channelId: user.channelId,
       channelTitle: user.channelTitle,
       analytics: Boolean(user.refreshTokenEnc),
+      // Comentarios está en prueba: solo lo ven el dueño y los correos de la lista.
+      comments: commentsAllowed(user),
     },
   }
 })
