@@ -4,7 +4,7 @@ import { CATEGORY_OPTIONS, categoryName } from '~~/shared/categories'
 import { channelStats } from '~~/shared/channel-stats'
 import { applyFilters, defaultFilters, topWords } from '~~/shared/filters'
 
-type Mode = 'home' | 'mine' | 'trends' | 'following' | 'discover' | 'channels' | 'words' | 'saved'
+type Mode = 'home' | 'mine' | 'trends' | 'following' | 'discover' | 'channels' | 'words' | 'comments' | 'saved'
 type FoundChannel = Channel & { followed: boolean }
 type TrendTopic = Topic & { count: number }
 type TrendVideo = ScoredVideo & { topicIds: string[] }
@@ -115,6 +115,7 @@ const SECTION_SLUGS: Record<Mode, string> = {
   discover: 'descubrir',
   channels: 'comparar',
   words: 'palabras',
+  comments: 'comentarios',
   saved: 'guardados',
 }
 const modeFromSlug = (slug: unknown) =>
@@ -128,6 +129,8 @@ watch(mode, (m) => {
   router.replace({ query })
 })
 const hasMyChannel = computed(() => isDemo.value || Boolean(me.value?.user?.channelId))
+/** Comentarios está en prueba: el dueño y los correos de la lista (y el modo de ejemplo). */
+const hasComments = computed(() => isDemo.value || Boolean(me.value?.user?.channelId && me.value?.user?.comments))
 const LOGIN_ERRORS: Record<string, string> = {
   cancelado: 'Cancelaste la entrada con Google.',
   vencido: 'La entrada con Google tardó demasiado. Vuelve a intentarlo.',
@@ -146,6 +149,7 @@ const MODE_TITLES: Record<Mode, string> = {
   discover: 'Descubrir',
   channels: 'Comparar canales',
   words: 'Palabras',
+  comments: 'Comentarios',
   saved: 'Guardados',
   mine: 'Mi canal',
 }
@@ -156,6 +160,7 @@ const MODE_LEDES: Record<Mode, string> = {
   discover: 'Busca en todo YouTube y compara cada video con lo normal de su canal.',
   channels: 'Cómo le va a cada canal que sigues.',
   words: 'Las frases y etiquetas que comparten los videos que rindieron varias veces lo normal.',
+  comments: 'Lo que te escriben en tus videos, con borradores de respuesta que tú revisas y envías. En prueba.',
   saved: 'Los videos que guardaste desde la app o desde YouTube, con el score que tenían ese día.',
   mine: 'De dónde vienen las vistas de tu canal, qué buscan para encontrarte y qué videos te recomiendan.',
 }
@@ -165,6 +170,7 @@ type NavEntry = { key: string; mode?: Mode; label?: string; count?: number; grou
 const navItems = computed<NavEntry[]>(() => {
   const out: NavEntry[] = [{ key: 'home', mode: 'home', label: 'Inicio' }]
   if (hasMyChannel.value) out.push({ key: 'mine', mode: 'mine', label: 'Mi canal' })
+  if (hasComments.value) out.push({ key: 'comments', mode: 'comments', label: 'Comentarios' })
   out.push({ key: 'trends', mode: 'trends', label: 'Tendencias' })
   out.push({ key: 'g1', group: 'Investigar' })
   out.push({ key: 'following', mode: 'following', label: 'Tus canales', count: channels.value.length || undefined })
@@ -779,6 +785,9 @@ async function logIn() {
 
       <!-- Mi canal: YouTube Analytics de la cuenta que entró con Google -->
       <MyChannel v-if="mode === 'mine'" />
+
+      <!-- Comentarios (en prueba): bandeja con borradores de IA -->
+      <CommentsView v-else-if="mode === 'comments'" :is-demo="isDemo" />
 
       <!-- Palabras: lo que comparten los outliers -->
       <KeywordsView

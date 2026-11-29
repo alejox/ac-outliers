@@ -11,6 +11,11 @@ export default defineNuxtConfig({
     appPassword: '',
     // Login con Google (proyecto ac-outliers de Google Cloud). Sin ellas, solo se entra con la contraseña.
     googleClientId: '',
+    // Comentarios (versión de prueba): clave de la API de Anthropic para los borradores, el modelo
+    // y los correos que la pueden usar además del dueño (separados por comas).
+    anthropicApiKey: '',
+    anthropicModel: 'claude-haiku-5-5',
+    commentsBetaEmails: '',
     googleClientSecret: '',
     // Quien entra con este correo de Google es el dueño: ve los datos de la contraseña y la extensión.
     ownerEmail: 'alejoxcode@gmail.com',

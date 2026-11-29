@@ -636,6 +636,9 @@ export interface AppUser {
   channelId: string | null
   channelTitle: string | null
   refreshTokenEnc: string | null
+  /** Permisos que Google dio, separados por espacios. */
+  scopes: string | null
+  isOwner: boolean
 }
 
 const toUser = (r: any): AppUser => ({
@@ -646,6 +649,8 @@ const toUser = (r: any): AppUser => ({
   channelId: r.channel_id,
   channelTitle: r.channel_title,
   refreshTokenEnc: r.refresh_token_enc,
+  scopes: r.scopes ?? null,
+  isOwner: Boolean(r.is_owner),
 })
 
 export async function dbUpsertUser(user: {
@@ -673,6 +678,30 @@ export async function dbUpsertUser(user: {
   const { data, error } = await db().from('users').upsert(row, { onConflict: 'google_sub' }).select('*').single()
   check(error, 'guardar el usuario')
   return toUser(data)
+}
+
+/** Respuestas enviadas desde la app en las últimas 24 horas, para el tope diario. */
+export async function dbCountRepliesToday(userId: string): Promise<number> {
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString()
+  const { count, error } = await db()
+    .from('comment_replies')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .gte('created_at', since)
+  check(error, 'contar las respuestas de hoy')
+  return count ?? 0
+}
+
+export async function dbLogReply(r: { userId: string; commentId: string; replyId: string; videoId: string; text: string; drafted: boolean }) {
+  const { error } = await db().from('comment_replies').insert({
+    user_id: r.userId,
+    comment_id: r.commentId,
+    reply_id: r.replyId,
+    video_id: r.videoId,
+    text: r.text,
+    drafted_with_ai: r.drafted,
+  })
+  check(error, 'guardar la respuesta')
 }
 
 export async function dbOwnerId(): Promise<string | null> {

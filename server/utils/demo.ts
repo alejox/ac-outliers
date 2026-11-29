@@ -3,6 +3,7 @@ import type { ChannelSnapshot } from '~~/shared/achievements'
 import { topicMomentum, type MomentumPoint } from '~~/shared/home'
 import { scoreVideos, type Channel, type ScoredVideo, type Topic, type Video } from '~~/shared/outliers'
 import { dailySeries, previousPeriodDates } from '~~/shared/analytics'
+import { QUOTA, REPLY_LIMIT_PER_DAY } from '~~/shared/comments'
 
 // Datos de ejemplo para probar la app sin claves. Los canales son inventados.
 
@@ -369,4 +370,60 @@ function periodDatesDemo(days: number) {
   const end = new Date(Date.now() - 86_400_000)
   const start = new Date(end.getTime() - (days - 1) * 86_400_000)
   return { startDate: start.toISOString().slice(0, 10), endDate: end.toISOString().slice(0, 10) }
+}
+
+/** Comentarios inventados del canal propio de ejemplo, para probar la bandeja sin cuenta. */
+export function demoComments(now: Date = new Date()) {
+  const { channels, videos } = demoData(now)
+  const mine = channels.find((c) => c.isMine)!
+  const scored = scoreVideos(videos, now).filter((v) => v.channelId === mine.id && !v.isShort)
+  // Mezcla los más fuertes con los recientes para que el filtro "En tus outliers" tenga qué mostrar.
+  const strong = [...scored].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 2)
+  const own = [...strong, ...scored.filter((v) => !strong.includes(v)).slice(0, 4)]
+  const ago = (h: number) => new Date(now.getTime() - h * 3600_000).toISOString()
+  const people = ['Laura Gómez', 'Streamer Nocturno', 'Diego R.', 'María José', 'TecnoPana', 'Carlos Dev', 'Valen Plays', 'Andrés M.']
+  const texts = [
+    '¿Esto sirve también en Mac o solo en Windows?',
+    'Me salvaste el directo de hoy, mil gracias',
+    'Cómo hago para que el plugin no se desconfigure al reiniciar OBS',
+    'Podrías hacer un video de cómo configurar el audio con dos micrófonos?',
+    'Llevo 2 horas intentando y no me aparece la opción en el menú de herramientas',
+    'Buenísimo, directo al grano como siempre',
+    '¿Qué cámara usas? Se ve muy bien',
+    'Primer comentario jaja',
+  ]
+  const threads = texts.map((text, i) => {
+    const v = own[i % own.length]!
+    const answered = i === 5
+    return {
+      id: `demo-t${i}`,
+      commentId: `demo-c${i}`,
+      videoId: v.id,
+      authorName: people[i]!,
+      authorAvatar: null,
+      authorChannelId: `demo-autor-${i}`,
+      text,
+      publishedAt: ago(2 + i * 5),
+      likeCount: [12, 4, 7, 21, 1, 3, 9, 0][i]!,
+      replyCount: answered ? 1 : 0,
+      replies: answered
+        ? [{ id: 'demo-r5', authorName: mine.title, authorChannelId: mine.id, text: 'Gracias, esa es la idea: menos vueltas y más OBS.', publishedAt: ago(20), likeCount: 2 }]
+        : [],
+      canReply: true,
+    }
+  })
+  return {
+    channelId: mine.id,
+    channelTitle: mine.title,
+    access: { canReply: true, ai: true, repliesToday: 3, limit: REPLY_LIMIT_PER_DAY, quota: QUOTA },
+    threads,
+    videos: Object.fromEntries(own.map((v) => [v.id, { title: v.title, thumbnailUrl: v.thumbnailUrl, score: v.score }])),
+  }
+}
+
+/** Un borrador de ejemplo, sin llamar a la IA. */
+export function demoDraft(comment: string): string {
+  if (/mac/i.test(comment)) return 'Sí, funciona igual en Mac: instálalo desde el mismo enlace y reinicia OBS. Si te da problemas, cuéntame qué versión tienes.'
+  if (/\?|¿|c[oó]mo|podr[ií]as/i.test(comment)) return 'Buena pregunta. Lo explico paso a paso en el video que viene; mientras tanto, dime qué versión de OBS usas y te digo por dónde va.'
+  return '¡Qué bueno que te sirvió! Si quieres que profundice en algo, déjamelo aquí.'
 }

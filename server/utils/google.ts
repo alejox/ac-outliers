@@ -15,13 +15,14 @@ export function callbackUrl(event: H3Event): string {
   return `${url.origin}/api/auth/callback`
 }
 
-export function authorizeUrl(event: H3Event, state: string): string {
+/** `extra`: permisos que se piden aparte, solo cuando alguien activa una función (por ejemplo, comentar). */
+export function authorizeUrl(event: H3Event, state: string, extra: string[] = []): string {
   const { googleClientId } = useRuntimeConfig()
   const params = new URLSearchParams({
     client_id: googleClientId,
     redirect_uri: callbackUrl(event),
     response_type: 'code',
-    scope: GOOGLE_SCOPES.join(' '),
+    scope: [...GOOGLE_SCOPES, ...extra].join(' '),
     access_type: 'offline',
     include_granted_scopes: 'true',
     // Pedir el consentimiento siempre asegura que Google entregue el refresh token.

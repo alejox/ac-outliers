@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { COMMENT_SCOPE } from '~~/shared/comments'
 
 /** Empieza el login con Google: guarda un valor al azar para comprobar la vuelta y manda a Google. */
 export default defineEventHandler((event) => {
@@ -12,5 +13,7 @@ export default defineEventHandler((event) => {
   if (/^\/(?!\/)[\w\-/?=&]*$/.test(next)) {
     setCookie(event, 'ac_oauth_next', next, { httpOnly: true, secure: !import.meta.dev, sameSite: 'lax', path: '/', maxAge: 600 })
   }
-  return sendRedirect(event, authorizeUrl(event, state))
+  // ?permiso=comentarios: además de lo de siempre, pide permiso para responder comentarios.
+  const extra = getQuery(event).permiso === 'comentarios' ? [COMMENT_SCOPE] : []
+  return sendRedirect(event, authorizeUrl(event, state, extra))
 })

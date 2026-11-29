@@ -26,7 +26,7 @@
   <body>
     <main>
       <h1>Política de privacidad</h1>
-      <p class="date">Actualizada el 25 de noviembre de 2026</p>
+      <p class="date">Actualizada el 29 de noviembre de 2026</p>
 
       <p class="lead">
         AC Outliers no vende, no comparte y no usa para publicidad ningún dato tuyo. La extensión solo lee los IDs de
@@ -61,11 +61,19 @@
       <p>Al entrar con tu cuenta de Google, AC Outliers pide estos permisos y los usa solo para esto:</p>
       <ul>
         <li><strong>Tu nombre, correo y foto</strong> (openid, email, profile): para identificarte y mostrar tu cuenta en la app.</li>
-        <li><strong>Ver tu cuenta de YouTube</strong> (youtube.readonly): para saber cuál es tu canal. La app no publica, no
-          edita ni borra nada en YouTube.</li>
+        <li><strong>Ver tu cuenta de YouTube</strong> (youtube.readonly): para saber cuál es tu canal. Con este permiso la
+          app no publica, no edita ni borra nada en YouTube.</li>
         <li><strong>Ver los informes de YouTube Analytics</strong> (yt-analytics.readonly): para mostrarte en "Mi canal" de
           dónde vienen tus vistas, qué términos de búsqueda te encuentran y qué videos te recomiendan.</li>
       </ul>
+      <p><strong>Solo si activas Comentarios</strong> (función en prueba), la app pide un permiso más:
+        <strong>administrar tu cuenta de YouTube</strong> (youtube.force-ssl). Se usa únicamente para leer los comentarios
+        de tus videos y publicar las respuestas que tú escribes o apruebas, una por una, al pulsar "Enviar respuesta". La
+        app no publica nada por su cuenta, no borra ni edita comentarios y no cambia nada más de tu canal. De cada
+        respuesta enviada se guarda el texto, el video y la fecha, para el tope diario.</p>
+      <p>Si pides un <strong>borrador con IA</strong>, el texto del comentario, el título del video y algunas de tus
+        respuestas anteriores se envían a Anthropic (el proveedor del modelo de IA) para redactarlo. Anthropic no los usa
+        para entrenar sus modelos. Los borradores no se guardan.</p>
       <p>Se guardan tu nombre, correo, foto, el ID y nombre de tu canal, y el permiso de acceso de Google, cifrado. Los
         informes de Analytics no se guardan: se piden a Google cada vez que abres "Mi canal". Puedes quitar el acceso
         cuando quieras desde la <a href="https://myaccount.google.com/permissions" rel="noopener">página de permisos de tu
@@ -83,8 +91,9 @@
         <a href="https://myaccount.google.com/permissions" rel="noopener">la página de permisos de seguridad de Google</a>.</p>
 
       <h2>Con quién se comparten los datos</h2>
-      <p>Con nadie, salvo los proveedores que hacen funcionar la app: Google (API de YouTube), Supabase (base de datos)
-        y Vercel (servidor). Ninguno los recibe para publicidad.</p>
+      <p>Con nadie, salvo los proveedores que hacen funcionar la app: Google (API de YouTube), Supabase (base de datos),
+        Vercel (servidor) y, solo cuando pides un borrador de respuesta, Anthropic (IA). Ninguno los recibe para
+        publicidad.</p>
 
       <h2>Borrar tus datos</h2>
       <p>Puedes quitar canales, temas y guardados desde la app en cualquier momento. Si quieres que se borre todo,
