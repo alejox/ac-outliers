@@ -3,7 +3,7 @@
 import type { ScoredVideo } from './outliers'
 
 export type Format = 'long' | 'short' | 'all'
-export type Sort = 'score' | 'pace' | 'views' | 'engagement' | 'recent'
+export type Sort = 'score' | 'reach' | 'pace' | 'views' | 'engagement' | 'recent'
 
 export interface FilterState {
   format: Format
@@ -18,7 +18,12 @@ export interface FilterState {
   duration: string
   /** '' = todas */
   category: string
+  /** Solo videos que superaron a su canal y a sus suscriptores a la vez. */
+  smallBig?: boolean
 }
+
+/** "Canal pequeño, video grande": 2× o más su canal y más vistas que suscriptores. */
+export const SMALL_BIG = { channelScore: 2, reach: 1 } as const
 
 export const defaultFilters = (over: Partial<FilterState> = {}): FilterState => ({
   format: 'long',
@@ -77,7 +82,7 @@ export const normalizeText = (text: string) =>
 
 /** Cuántos de los filtros avanzados están activos. */
 export const extraFilterCount = (f: FilterState) =>
-  Number(f.channelSize !== 'any') + Number(f.minViews > 0) + Number(f.duration !== 'any') + Number(f.category !== '')
+  Number(f.channelSize !== 'any') + Number(f.minViews > 0) + Number(f.duration !== 'any') + Number(f.category !== '') + Number(Boolean(f.smallBig))
 
 export function applyFilters(
   videos: ScoredVideo[],
@@ -97,6 +102,10 @@ export function applyFilters(
     if (f.minScore > 0 && (v.score === null || v.score < f.minScore)) return false
     if (v.views < f.minViews) return false
     if (f.category && v.categoryId !== f.category) return false
+    if (f.smallBig) {
+      const own = v.channelScore !== undefined ? v.channelScore : v.score
+      if (own === null || own < SMALL_BIG.channelScore || v.reach == null || v.reach < SMALL_BIG.reach) return false
+    }
     if (duration && !inRange(v.durationSeconds, duration)) return false
     if (size) {
       const subs = subscribers.get(v.channelId)
@@ -111,6 +120,7 @@ export function applyFilters(
 
   const key: Record<Sort, (v: ScoredVideo) => number> = {
     score: (v) => v.score ?? -1,
+    reach: (v) => v.reach ?? -1,
     pace: (v) => v.viewsPerHour,
     views: (v) => v.views,
     engagement: (v) => v.engagement ?? -1,

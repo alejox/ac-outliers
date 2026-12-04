@@ -24,6 +24,7 @@ const props = defineProps<{
 const base = computed(() => props.defaults ?? defaultFilters())
 const changed = (key: keyof FilterState) => filters.value[key] !== base.value[key]
 
+const { mode: scoreMode, set: setScoreMode } = useScoreMode()
 const open = ref(false)
 const extra = computed(() => extraFilterCount(filters.value))
 
@@ -34,7 +35,7 @@ const FORMATS: { value: Format; label: string }[] = [
 ]
 
 function clearExtra() {
-  Object.assign(filters.value, { channelSize: 'any', minViews: 0, duration: 'any', category: '' })
+  Object.assign(filters.value, { channelSize: 'any', minViews: 0, duration: 'any', category: '', smallBig: false })
 }
 </script>
 
@@ -65,6 +66,14 @@ function clearExtra() {
       </select>
     </label>
 
+    <label class="tool tool-select" :class="{ 'is-active': scoreMode === 'reach' }" title="Qué mide el score en toda la app">
+      <span class="tool-label" aria-hidden="true">Score vs.</span>
+      <select :value="scoreMode" aria-label="Calcular el score frente a" @change="setScoreMode(($event.target as HTMLSelectElement).value as 'channel' | 'reach')">
+        <option value="channel">Su canal</option>
+        <option value="reach">Sus suscriptores</option>
+      </select>
+    </label>
+
     <label class="tool tool-select" :class="{ 'is-active': changed('minScore') }">
       <span class="tool-label" aria-hidden="true">Score</span>
       <select v-model.number="filters.minScore" aria-label="Score mínimo">
@@ -81,6 +90,7 @@ function clearExtra() {
       <span class="tool-label" aria-hidden="true">Orden</span>
       <select v-model="filters.sort" aria-label="Ordenar por">
         <option value="score">Score</option>
+        <option value="reach">Alcance (vistas ÷ suscriptores)</option>
         <option value="pace">Vistas por hora</option>
         <option value="views">Vistas totales</option>
         <option value="engagement">Interacción</option>
@@ -131,6 +141,11 @@ function clearExtra() {
         <option value="">{{ categories.length === 0 ? 'Sin datos todavía' : 'Todas' }}</option>
         <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
       </select>
+    </label>
+
+    <label class="tool tool-check" :class="{ 'is-active': filters.smallBig }" title="2× o más lo normal de su canal y más vistas que suscriptores (videos de hasta 90 días)">
+      <input v-model="filters.smallBig" type="checkbox" />
+      <span>Canal pequeño, video grande</span>
     </label>
 
     <button v-if="extra > 0" class="button button-ghost button-small clear-filters" type="button" @click="clearExtra">Quitar estos filtros</button>

@@ -7131,3 +7131,35 @@ h3 {
   margin-left: 6px;
   color: var(--text);
 }
+
+.tool-check {
+  padding: 0 12px;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.tool-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--coral);
+}
+
+.vcard-alt {
+  margin-top: 2px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-reach {
+  display: block;
+  margin-top: 6px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.analysis-reach b {
+  color: var(--text);
+}

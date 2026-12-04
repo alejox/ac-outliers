@@ -17,8 +17,11 @@ const closeButton = ref<HTMLButtonElement | null>(null)
 /** Quien abrió el panel recupera el foco al cerrarlo. */
 let opener: HTMLElement | null = null
 
+// Analizar siempre compara contra el canal, aunque el score de la app sea el alcance.
+const asChannel = (v: ScoredVideo): ScoredVideo => (v.channelScore !== undefined ? { ...v, score: v.channelScore } : v)
+const ownScore = computed(() => (props.video ? asChannel(props.video).score : null))
 const analysis = computed(() =>
-  props.video && props.channelVideos ? analyzeVideo(props.video, props.channelVideos) : null,
+  props.video && props.channelVideos ? analyzeVideo(asChannel(props.video), props.channelVideos.map(asChannel)) : null,
 )
 const saver = inject<{
   enabled: Ref<boolean>
@@ -131,7 +134,7 @@ onBeforeUnmount(() => document.documentElement.classList.remove('has-drawer'))
         </button>
       </div>
 
-      <div class="drawer-body" :class="`is-${badgeTier(video.score)}`">
+      <div class="drawer-body" :class="`is-${badgeTier(ownScore)}`">
         <a class="analysis-thumb" :href="videoUrl(video)" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
           <VideoThumb
             :src="video.thumbnailUrl"
@@ -151,15 +154,19 @@ onBeforeUnmount(() => document.documentElement.classList.remove('has-drawer'))
         </p>
 
         <div class="analysis-score">
-          <p v-if="video.score !== null" class="analysis-value">{{ formatScore(video.score) }}</p>
+          <p v-if="ownScore !== null" class="analysis-value">{{ formatScore(ownScore) }}</p>
           <p v-else class="analysis-value score-none" aria-hidden="true">–</p>
           <p class="analysis-phrase">
             <b>{{ compact.format(video.views) }} vistas</b>
             <template v-if="video.baseline !== null"> donde lo normal del canal son {{ compact.format(video.baseline) }}</template>
             <template v-else>. Pocos videos para comparar.</template>
+            <span v-if="video.reach != null" class="analysis-reach">
+              Alcance: <b>{{ formatScore(video.reach) }}</b> sus suscriptores
+              ({{ video.reach >= 1 ? 'llegó a más gente de la que sigue al canal' : 'lo vio sobre todo su audiencia' }}).
+            </span>
           </p>
-          <div v-if="video.score !== null" class="analysis-rule">
-            <ScoreStrip :score="video.score" />
+          <div v-if="ownScore !== null" class="analysis-rule">
+            <ScoreStrip :score="ownScore" />
             <p class="strip-scale" aria-hidden="true">
               <span :style="{ left: `${NORMAL_AT}%` }">lo normal</span>
               <span v-for="m in [4, 16]" :key="m" :style="{ left: `${stripPosition(m)}%` }">{{ m }}×</span>
