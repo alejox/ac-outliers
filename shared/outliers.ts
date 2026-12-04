@@ -51,6 +51,38 @@ export interface ScoredVideo extends Video {
   recentPace: boolean
   /** (likes + comentarios) ÷ vistas. null si el canal oculta los likes. */
   engagement: number | null
+  /** Vistas ÷ vistas normales del canal, aunque el score principal sea el alcance. */
+  channelScore?: number | null
+  /** Alcance: vistas ÷ suscriptores del canal. null si oculta los suscriptores o el video es viejo. */
+  reach?: number | null
+}
+
+/**
+ * Cómo se calcula el número grande del score:
+ * - 'channel': vistas ÷ lo normal del propio canal (como vidIQ). Dice qué video le fue mejor al canal.
+ * - 'reach': vistas ÷ suscriptores. Dice cuánto llegó más allá de su audiencia: un canal pequeño con un
+ *   video enorme sale muy alto.
+ */
+export type ScoreMode = 'channel' | 'reach'
+/** Los videos viejos suman vistas por años: el alcance solo se mide en los de los últimos 90 días. */
+export const REACH_MAX_AGE_DAYS = 90
+
+/** Vistas ÷ suscriptores. null si el canal los oculta, no tiene o el video pasa de 90 días. */
+export function reachOf(v: Pick<ScoredVideo, 'views' | 'ageDays'>, subscribers: number | null | undefined): number | null {
+  if (!subscribers || subscribers <= 0 || v.ageDays > REACH_MAX_AGE_DAYS) return null
+  return v.views / subscribers
+}
+
+/**
+ * Agrega a cada video su score frente al canal y su alcance, y pone en `score` el que se eligió.
+ * Se puede aplicar varias veces: siempre parte del score frente al canal guardado en `channelScore`.
+ */
+export function withScoreMode<T extends ScoredVideo>(list: T[], subscribers: Map<string, number | null>, mode: ScoreMode): T[] {
+  return list.map((v) => {
+    const channelScore = v.channelScore !== undefined ? v.channelScore : v.score
+    const reach = reachOf(v, subscribers.get(v.channelId))
+    return { ...v, channelScore, reach, score: mode === 'reach' ? reach : channelScore }
+  })
 }
 
 /** Con menos videos que esto la mediana no dice nada, así que no se calcula score. */

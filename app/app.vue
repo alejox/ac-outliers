@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Channel, ScoredVideo, Topic } from '~~/shared/outliers'
+import { withScoreMode, type Channel, type ScoredVideo, type Topic } from '~~/shared/outliers'
 import { CATEGORY_OPTIONS, categoryName } from '~~/shared/categories'
 import { channelStats } from '~~/shared/channel-stats'
 import { applyFilters, defaultFilters, topWords } from '~~/shared/filters'
@@ -96,7 +96,11 @@ provide('saver', {
 })
 
 const channels = computed<Channel[]>(() => data.value?.channels ?? [])
-const videos = computed<ScoredVideo[]>(() => data.value?.videos ?? [])
+function subscribersOf(list: { id: string; subscriberCount: number | null }[]) {
+  return new Map(list.map((c) => [c.id, c.subscriberCount]))
+}
+const { mode: scoreMode } = useScoreMode()
+const videos = computed<ScoredVideo[]>(() => withScoreMode(data.value?.videos ?? [], subscribersOf(channels.value), scoreMode.value))
 const isDemo = computed(() => data.value?.demo ?? false)
 const isOpen = computed(() => data.value?.open ?? false)
 const needsLogin = computed(() => loadError.value?.statusCode === 401)
@@ -210,7 +214,7 @@ onMounted(() => {
 })
 const messageOf = (err: any) => err?.data?.message ?? 'Algo falló. Vuelve a intentar.'
 
-const subscribersOf = (list: Channel[]) => new Map(list.map((c) => [c.id, c.subscriberCount]))
+
 const categoriesOf = (list: ScoredVideo[]) =>
   [...new Set(list.map((v) => v.categoryId).filter((id): id is string => id !== null))]
     .map((id) => ({ id, name: categoryName(id) }))
@@ -247,8 +251,10 @@ function showChannel(channelId: string) {
 
 // Tendencias: lo que está pegando en los temas que sigues
 const topics = computed<TrendTopic[]>(() => trendData.value?.topics ?? [])
-const trendVideos = computed<TrendVideo[]>(() => trendData.value?.videos ?? [])
 const trendChannels = computed<FoundChannel[]>(() => trendData.value?.channels ?? [])
+const trendVideos = computed<TrendVideo[]>(() =>
+  withScoreMode(trendData.value?.videos ?? [], subscribersOf(trendChannels.value), scoreMode.value),
+)
 const trendChannelById = computed(() => new Map(trendChannels.value.map((c) => [c.id, c])))
 const trendFilters = ref(defaultFilters({ periodDays: 0, minScore: 0 }))
 const onlyTopic = ref<string | null>(null)
@@ -414,7 +420,11 @@ const changedOptions = computed(
 const canSearch = computed(() => search.topic.trim().length >= 2 || search.category !== '')
 const foundChannelById = computed(() => new Map((discovered.value?.channels ?? []).map((c) => [c.id, c])))
 const foundResults = computed(() =>
-  applyFilters(discovered.value?.videos ?? [], foundFilters.value, subscribersOf(discovered.value?.channels ?? [])),
+  applyFilters(
+    withScoreMode(discovered.value?.videos ?? [], subscribersOf(discovered.value?.channels ?? []), scoreMode.value),
+    foundFilters.value,
+    subscribersOf(discovered.value?.channels ?? []),
+  ),
 )
 const foundCategories = computed(() => categoriesOf(discovered.value?.videos ?? []))
 const foundSummary = computed(() => {
@@ -657,7 +667,7 @@ async function logIn() {
       <div v-if="mode !== 'mine'" class="page-head">
         <div>
           <h1>{{ MODE_TITLES[mode] }}</h1>
-          <p class="lede">{{ MODE_LEDES[mode] }}</p>
+          <p class="lede">{{ mode === 'following' && scoreMode === 'reach' ? 'Videos que llegaron a mucha más gente de la que sigue a su canal (vistas ÷ suscriptores, últimos 90 días).' : MODE_LEDES[mode] }}</p>
         </div>
       </div>
 

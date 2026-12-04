@@ -21,8 +21,18 @@ const saver = inject<{
 } | null>('saver', null)
 
 const openLabel = computed(
-  () => `Analizar “${props.video.title}”` + (props.video.score !== null ? `, ${formatScore(props.video.score)} lo normal de su canal` : ''),
+  () => `Analizar “${props.video.title}”` + (props.video.score !== null ? `, ${formatScore(props.video.score)} ${scoreMode.value === 'reach' ? 'sus suscriptores' : 'lo normal de su canal'}` : ''),
 )
+const { mode: scoreMode } = useScoreMode()
+/** La otra medida, en pequeño: el alcance si el score es frente al canal, y al revés. */
+const altScore = computed(() => {
+  if (scoreMode.value === 'reach') {
+    const own = props.video.channelScore
+    return own == null ? null : `${formatScore(own)} lo normal de su canal`
+  }
+  return props.video.reach == null ? null : `${formatScore(props.video.reach)} sus suscriptores`
+})
+const scoreLabel = computed(() => (scoreMode.value === 'reach' ? 'Alcance' : 'Score'))
 const duration = computed(() => (props.video.isShort ? 'Short' : formatDuration(props.video.durationSeconds)))
 </script>
 
@@ -66,6 +76,7 @@ const duration = computed(() => (props.video.isShort ? 'Short' : formatDuration(
           <span><b>{{ compact.format(video.views) }}</b> vistas</span>
           <span>{{ formatAge(video.ageDays) }}</span>
         </p>
+        <p v-if="altScore" class="vcard-alt" :title="scoreMode === 'reach' ? 'Vistas ÷ lo normal de su canal' : 'Vistas ÷ suscriptores del canal (videos de hasta 90 días)'">{{ altScore }}</p>
         <p v-if="changed" class="vcard-note">{{ changed }}</p>
         <p v-if="saver?.error.value?.id === video.id" class="vcard-error" role="alert">{{ saver.error.value.text }}</p>
         <div v-if="$slots.default || $slots.meta" class="vcard-actions">
@@ -82,8 +93,12 @@ const duration = computed(() => (props.video.isShort ? 'Short' : formatDuration(
       </div>
       <dl>
         <div>
-          <dt>Score</dt>
+          <dt>{{ scoreLabel }}</dt>
           <dd class="vcard-score">{{ video.score !== null ? formatScore(video.score) : '–' }}</dd>
+        </div>
+        <div v-if="scoreMode === 'reach' ? video.channelScore != null : video.reach != null">
+          <dt>{{ scoreMode === 'reach' ? 'Vs. su canal' : 'Vs. suscriptores' }}</dt>
+          <dd>{{ formatScore((scoreMode === 'reach' ? video.channelScore : video.reach)!) }}</dd>
         </div>
         <div>
           <dt>Lo normal</dt>
