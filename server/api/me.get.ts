@@ -15,6 +15,8 @@ export default defineEventHandler(async (event) => {
       analytics: Boolean(user.refreshTokenEnc),
       // Comentarios está en prueba: solo lo ven el dueño y los correos de la lista.
       comments: commentsAllowed(user),
+      // El Asistente con IA va con la misma prueba cerrada.
+      assistant: commentsAllowed(user),
     },
   }
 })

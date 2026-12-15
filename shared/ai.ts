@@ -11,11 +11,15 @@ export function pickProvider(keys: { gemini?: string; anthropic?: string }): AiP
 }
 
 /** Cuerpo para generateContent de la API de Gemini. */
-export function geminiBody(system: string, user: string, maxTokens = 1024) {
+export function geminiBody(system: string, user: string, opts: { maxTokens?: number; json?: boolean } = {}) {
   return {
     system_instruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [{ text: user }] }],
-    generationConfig: { maxOutputTokens: maxTokens, temperature: 0.7 },
+    generationConfig: {
+      maxOutputTokens: opts.maxTokens ?? 1024,
+      temperature: 0.7,
+      ...(opts.json ? { responseMimeType: 'application/json' } : {}),
+    },
   }
 }
 

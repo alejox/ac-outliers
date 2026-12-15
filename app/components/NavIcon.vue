@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Íconos de línea de la navegación (20 px, trazo de 1,6). */
-defineProps<{ name: 'home' | 'mine' | 'trends' | 'following' | 'discover' | 'channels' | 'words' | 'comments' | 'saved' | 'more' }>()
+defineProps<{ name: 'home' | 'mine' | 'trends' | 'following' | 'discover' | 'channels' | 'words' | 'assistant' | 'comments' | 'saved' | 'more' }>()
 </script>
 
 <template>
@@ -21,6 +21,10 @@ defineProps<{ name: 'home' | 'mine' | 'trends' | 'following' | 'discover' | 'cha
     <template v-else-if="name === 'channels'">
       <rect x="3.5" y="5" width="17" height="14" rx="2" />
       <path d="M3.5 10h17M10 10v9" />
+    </template>
+    <template v-else-if="name === 'assistant'">
+      <path d="M12 3.5 13.8 9l5.7 1.5-5.7 1.6L12 17.5l-1.8-5.4-5.7-1.6L10.2 9Z" />
+      <path d="M18.5 16v4M16.5 18h4" />
     </template>
     <path v-else-if="name === 'comments'" d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />
     <template v-else-if="name === 'words'">
