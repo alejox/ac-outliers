@@ -1,4 +1,5 @@
 import { createError, type H3Event } from 'h3'
+import { geminiBody, geminiText, pickProvider } from '~~/shared/ai'
 import { cleanDraft, COMMENT_SCOPE, draftPrompt, type CommentThread, type DraftInput } from '~~/shared/comments'
 
 /** Quién puede usar Comentarios mientras es una prueba: el dueño y los correos de la lista. */
@@ -13,7 +14,11 @@ export function commentsAllowed(user: AppUser): boolean {
 }
 
 export const canComment = (user: AppUser) => (user.scopes ?? '').split(/\s+/).includes(COMMENT_SCOPE)
-export const aiConfigured = () => Boolean(useRuntimeConfig().anthropicApiKey)
+const aiProvider = () => {
+  const c = useRuntimeConfig()
+  return pickProvider({ gemini: c.geminiApiKey, anthropic: c.anthropicApiKey })
+}
+export const aiConfigured = () => aiProvider() !== null
 
 /** El usuario de la sesión, si puede usar Comentarios. */
 export async function commentsUser(event: H3Event): Promise<AppUser> {
@@ -102,20 +107,37 @@ export async function postReply(token: string, parentId: string, text: string): 
   }
 }
 
-/** Un borrador con la API de Anthropic. null si la IA decidió que no conviene responder. */
+/** Un borrador con IA (Gemini, o Anthropic si solo está esa clave). null si la IA decidió no responder. */
 export async function aiDraft(input: DraftInput): Promise<string | null> {
-  const { anthropicApiKey, anthropicModel } = useRuntimeConfig()
-  if (!anthropicApiKey) throw createError({ statusCode: 400, message: 'Los borradores con IA no están configurados todavía.' })
+  const c = useRuntimeConfig()
+  const provider = aiProvider()
+  if (!provider) throw createError({ statusCode: 400, message: 'Los borradores con IA no están configurados todavía.' })
   const { system, user } = draftPrompt(input)
   try {
+    if (provider === 'gemini') {
+      const res = await $fetch(`https://generativelanguage.googleapis.com/v1beta/models/${c.geminiModel}:generateContent`, {
+        method: 'POST',
+        headers: { 'x-goog-api-key': c.geminiApiKey },
+        body: geminiBody(system, user),
+        timeout: 30_000,
+      })
+      return cleanDraft(geminiText(res))
+    }
     const res = await $fetch<{ content?: { type: string; text?: string }[] }>('https://api.anthropic.com/v1/messages', {
       method: 'POST',
-      headers: { 'x-api-key': anthropicApiKey, 'anthropic-version': '2023-06-01' },
-      body: { model: anthropicModel, max_tokens: 400, system, messages: [{ role: 'user', content: user }] },
+      headers: { 'x-api-key': c.anthropicApiKey, 'anthropic-version': '2023-06-01' },
+      body: { model: c.anthropicModel, max_tokens: 400, system, messages: [{ role: 'user', content: user }] },
       timeout: 30_000,
     })
-    return cleanDraft((res.content ?? []).map((c) => c.text ?? '').join(''))
+    return cleanDraft((res.content ?? []).map((x) => x.text ?? '').join(''))
   } catch (err: any) {
-    throw createError({ statusCode: 502, message: `La IA no respondió: ${err?.data?.error?.message ?? err?.message ?? 'error desconocido'}.` })
+    const status = err?.status ?? err?.statusCode
+    throw createError({
+      statusCode: 502,
+      message:
+        status === 429
+          ? 'La IA llegó a su límite gratuito por ahora. Prueba en un rato o usa "Copiar para Claude".'
+          : `La IA no respondió: ${err?.data?.error?.message ?? err?.message ?? 'error desconocido'}.`,
+    })
   }
 }
