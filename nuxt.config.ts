@@ -11,8 +11,10 @@ export default defineNuxtConfig({
     appPassword: '',
     // Login con Google (proyecto ac-outliers de Google Cloud). Sin ellas, solo se entra con la contraseña.
     googleClientId: '',
-    // Comentarios (versión de prueba): clave de la API de Anthropic para los borradores, el modelo
+    // Comentarios (versión de prueba): borradores con Gemini (o Anthropic si solo está esa clave)
     // y los correos que la pueden usar además del dueño (separados por comas).
+    geminiApiKey: '',
+    geminiModel: 'gemini-flash-lite-latest',
     anthropicApiKey: '',
     anthropicModel: 'claude-haiku-5-5',
     commentsBetaEmails: '',
