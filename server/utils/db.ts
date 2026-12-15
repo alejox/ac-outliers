@@ -692,6 +692,19 @@ export async function dbCountRepliesToday(userId: string): Promise<number> {
   return count ?? 0
 }
 
+/** Pedidos a la IA en las últimas 24 horas. */
+export async function dbCountAiToday(userId: string): Promise<number> {
+  const since = new Date(Date.now() - 24 * 3600_000).toISOString()
+  const { count, error } = await db().from('ai_requests').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', since)
+  check(error, 'contar los pedidos a la IA')
+  return count ?? 0
+}
+
+export async function dbLogAi(userId: string, kind: string) {
+  const { error } = await db().from('ai_requests').insert({ user_id: userId, kind })
+  check(error, 'guardar el pedido a la IA')
+}
+
 export async function dbLogReply(r: { userId: string; commentId: string; replyId: string; videoId: string; text: string; drafted: boolean }) {
   const { error } = await db().from('comment_replies').insert({
     user_id: r.userId,

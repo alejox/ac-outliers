@@ -4,6 +4,7 @@ import { topicMomentum, type MomentumPoint } from '~~/shared/home'
 import { scoreVideos, type Channel, type ScoredVideo, type Topic, type Video } from '~~/shared/outliers'
 import { dailySeries, previousPeriodDates } from '~~/shared/analytics'
 import { QUOTA, REPLY_LIMIT_PER_DAY } from '~~/shared/comments'
+import { outlierKeywords } from '~~/shared/keywords'
 
 // Datos de ejemplo para probar la app sin claves. Los canales son inventados.
 
@@ -426,4 +427,60 @@ export function demoDraft(comment: string): string {
   if (/mac/i.test(comment)) return 'Sí, funciona igual en Mac: instálalo desde el mismo enlace y reinicia OBS. Si te da problemas, cuéntame qué versión tienes.'
   if (/\?|¿|c[oó]mo|podr[ií]as/i.test(comment)) return 'Buena pregunta. Lo explico paso a paso en el video que viene; mientras tanto, dime qué versión de OBS usas y te digo por dónde va.'
   return '¡Qué bueno que te sirvió! Si quieres que profundice en algo, déjamelo aquí.'
+}
+
+/** Contexto del Asistente con los datos de ejemplo. */
+export function demoAssistantContext() {
+  const now = new Date()
+  const { channels, videos } = demoData(now)
+  const names = new Map(channels.map((c) => [c.id, c.title]))
+  const mine = channels.find((c) => c.isMine)!
+  const scored = scoreVideos(videos, now)
+  const all = new Map(scored.map((v) => [v.id, { ...v, channelTitle: names.get(v.channelId) ?? '' }]))
+  const toCtx = (v: (typeof scored)[number], channel: string) => ({
+    id: v.id, title: v.title, channel, score: v.score === null ? null : Math.round(v.score * 10) / 10, views: v.views, ageDays: v.ageDays,
+  })
+  const own = scored.filter((v) => v.channelId === mine.id && !v.isShort)
+  const input = scored.map((v) => ({ id: v.id, title: v.title, score: v.score }))
+  return {
+    ctx: {
+      channelTitle: mine.title,
+      subscribers: mine.subscriberCount,
+      recent: own.slice(0, 10).map((v) => toCtx(v, 'Tú')),
+      best: [...own].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 5).map((v) => toCtx(v, 'Tú')),
+      niche: scored.filter((v) => v.channelId !== mine.id && (v.score ?? 0) >= 2).sort((a, b) => b.score! - a.score!).slice(0, 30).map((v) => toCtx(v, names.get(v.channelId) ?? '')),
+      titleWords: outlierKeywords(input, 'titles', { limit: 15 }),
+      tagWords: [],
+      searchTerms: [],
+    },
+    videos: all,
+    ownTitles: own.map((v) => v.title),
+  }
+}
+
+/** Respuesta de ejemplo del Asistente, sin llamar a la IA (usa ids reales del contexto). */
+export function demoAssistantAnswer(mode: 'optimize' | 'ideas', ctx: { niche: { id: string; title: string }[]; titleWords: { text: string }[] }): string {
+  const w = ctx.titleWords.map((k) => k.text)
+  if (mode === 'ideas') {
+    return JSON.stringify({
+      ideas: ctx.niche.slice(0, 6).map((v, i) => ({
+        title: [`Probé un Stream Deck casero 30 días: lo bueno y lo malo`, `7 errores con plugins de OBS que te cuestan vistas`, `¿Vale la pena un Stream Deck casero en 2026?`, `Configura OBS en 10 minutos sin gastar nada`, `Mi setup de streaming con menos de 50 dólares`, `El plugin de OBS que nadie te contó`][i],
+        angle: `Funciona en tu nicho: "${v.title}" rindió varias veces lo normal de su canal. Tu versión, con tu experiencia real.`,
+        basedOn: [v.id],
+      })),
+    })
+  }
+  return JSON.stringify({
+    titles: [
+      { text: `Stream Deck casero por 15 dólares: así lo hice`, why: `"${w[0] ?? 'stream deck casero'}" se repite en los outliers de tu nicho.` },
+      { text: `7 errores que cometes con un plugin de OBS`, why: 'Las listas de errores son de lo que más rinde en los canales que sigues.' },
+      { text: `¿Vale la pena un Stream Deck casero?`, why: 'Pregunta directa, como dos outliers del nicho.' },
+      { text: `Hice mi propio Stream Deck y esto pasó`, why: 'Curiosidad sin prometer de más.' },
+      { text: `Stream Deck casero vs comercial: la verdad`, why: 'Comparación: buen rendimiento en tus temas.' },
+    ],
+    description: 'Armé un Stream Deck casero por 15 dólares y lo usé un mes en mis directos.\nTe muestro qué piezas usé, cómo lo configuré en OBS y qué cambiaría.\n\nEn este video:\n- Materiales y costo real\n- Configuración paso a paso\n- Lo que no te cuentan',
+    tags: ['stream deck casero', 'stream deck diy', 'obs studio', 'macro keypad', 'streaming barato', 'arduino stream deck'],
+    thumbnailTexts: ['15 DÓLARES', 'HECHO EN CASA', '¿VALE LA PENA?'],
+    notes: 'Los títulos usan las frases que más se repiten en los outliers de tu nicho y quedan cortos para el celular.',
+  })
 }

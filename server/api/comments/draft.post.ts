@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
   if (appMode() === 'demo') return { draft: demoDraft(input.comment) }
   const user = await commentsUser(event)
   input.channelTitle = user.channelTitle ?? ''
+  await spendAi(user.id, 'draft')
   const draft = await aiDraft(input)
   return { draft: draft?.slice(0, MAX_REPLY_CHARS) ?? null }
 })

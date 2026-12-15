@@ -4,7 +4,7 @@ import { CATEGORY_OPTIONS, categoryName } from '~~/shared/categories'
 import { channelStats } from '~~/shared/channel-stats'
 import { applyFilters, defaultFilters, topWords } from '~~/shared/filters'
 
-type Mode = 'home' | 'mine' | 'trends' | 'following' | 'discover' | 'channels' | 'words' | 'comments' | 'saved'
+type Mode = 'home' | 'mine' | 'trends' | 'following' | 'discover' | 'channels' | 'words' | 'assistant' | 'comments' | 'saved'
 type FoundChannel = Channel & { followed: boolean }
 type TrendTopic = Topic & { count: number }
 type TrendVideo = ScoredVideo & { topicIds: string[] }
@@ -120,6 +120,7 @@ const SECTION_SLUGS: Record<Mode, string> = {
   channels: 'comparar',
   words: 'palabras',
   comments: 'comentarios',
+  assistant: 'asistente',
   saved: 'guardados',
 }
 const modeFromSlug = (slug: unknown) =>
@@ -133,6 +134,13 @@ watch(mode, (m) => {
   router.replace({ query })
 })
 const hasMyChannel = computed(() => isDemo.value || Boolean(me.value?.user?.channelId))
+/** El Asistente con IA va con la misma prueba cerrada. */
+const hasAssistant = computed(() => isDemo.value || Boolean(me.value?.user?.assistant))
+/** Tus videos largos, del más nuevo al más viejo, para elegir cuál mejorar. */
+const ownVideos = computed(() => {
+  const mine = new Set(channels.value.filter((c) => c.isMine).map((c) => c.id))
+  return videos.value.filter((v) => mine.has(v.channelId) && !v.isShort).sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 40)
+})
 /** Comentarios está en prueba: el dueño y los correos de la lista (y el modo de ejemplo). */
 const hasComments = computed(() => isDemo.value || Boolean(me.value?.user?.channelId && me.value?.user?.comments))
 const LOGIN_ERRORS: Record<string, string> = {
@@ -154,6 +162,7 @@ const MODE_TITLES: Record<Mode, string> = {
   channels: 'Comparar canales',
   words: 'Palabras',
   comments: 'Comentarios',
+  assistant: 'Asistente IA',
   saved: 'Guardados',
   mine: 'Mi canal',
 }
@@ -164,6 +173,7 @@ const MODE_LEDES: Record<Mode, string> = {
   discover: 'Busca en todo YouTube y compara cada video con lo normal de su canal.',
   channels: 'Cómo le va a cada canal que sigues.',
   words: 'Las frases y etiquetas que comparten los videos que rindieron varias veces lo normal.',
+  assistant: 'Títulos, descripción, etiquetas e ideas propuestas por IA y revisadas con los outliers de tu nicho. En prueba.',
   comments: 'Lo que te escriben en tus videos, con borradores de respuesta que tú revisas y envías. En prueba.',
   saved: 'Los videos que guardaste desde la app o desde YouTube, con el score que tenían ese día.',
   mine: 'De dónde vienen las vistas de tu canal, qué buscan para encontrarte y qué videos te recomiendan.',
@@ -181,6 +191,7 @@ const navItems = computed<NavEntry[]>(() => {
   if (!isDemo.value) out.push({ key: 'discover', mode: 'discover', label: 'Descubrir' })
   out.push({ key: 'channels', mode: 'channels', label: 'Comparar canales' })
   out.push({ key: 'words', mode: 'words', label: 'Palabras' })
+  if (hasAssistant.value) out.push({ key: 'assistant', mode: 'assistant', label: 'Asistente IA' })
   if (!isDemo.value) {
     out.push({ key: 'g2', group: 'Tu biblioteca' })
     out.push({ key: 'saved', mode: 'saved', label: 'Guardados', count: savedVideos.value.length || undefined })
@@ -795,6 +806,9 @@ async function logIn() {
 
       <!-- Mi canal: YouTube Analytics de la cuenta que entró con Google -->
       <MyChannel v-if="mode === 'mine'" />
+
+      <!-- Asistente con IA (en prueba) -->
+      <AssistantView v-else-if="mode === 'assistant'" :own-videos="ownVideos" :has-my-channel="hasMyChannel" @go="mode = $event" />
 
       <!-- Comentarios (en prueba): bandeja con borradores de IA -->
       <CommentsView v-else-if="mode === 'comments'" :is-demo="isDemo" />

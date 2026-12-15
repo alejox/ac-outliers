@@ -166,6 +166,13 @@ export async function fetchVideoTags(id: string): Promise<string[] | null> {
   return item ? ((item.snippet?.tags as string[] | undefined) ?? []) : null
 }
 
+/** Título, descripción y etiquetas de un video, para el asistente. 1 unidad. */
+export async function fetchVideoText(id: string): Promise<{ title: string; description: string; tags: string[] } | null> {
+  const res = await yt<{ items?: any[] }>('videos', { part: 'snippet', id })
+  const s = res.items?.[0]?.snippet
+  return s ? { title: s.title ?? '', description: s.description ?? '', tags: (s.tags as string[] | undefined) ?? [] } : null
+}
+
 /** Videos sueltos por ID, tratados como videos largos. 1 unidad por cada 50. */
 export async function fetchVideosByIds(ids: string[]): Promise<Video[]> {
   const items = await fetchVideoDetails(ids)

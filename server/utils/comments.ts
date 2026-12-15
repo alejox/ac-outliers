@@ -1,5 +1,6 @@
 import { createError, type H3Event } from 'h3'
 import { geminiBody, geminiText, pickProvider } from '~~/shared/ai'
+import { AI_LIMIT_PER_DAY } from '~~/shared/assistant'
 import { cleanDraft, COMMENT_SCOPE, draftPrompt, type CommentThread, type DraftInput } from '~~/shared/comments'
 
 /** Quién puede usar Comentarios mientras es una prueba: el dueño y los correos de la lista. */
@@ -107,37 +108,51 @@ export async function postReply(token: string, parentId: string, text: string): 
   }
 }
 
-/** Un borrador con IA (Gemini, o Anthropic si solo está esa clave). null si la IA decidió no responder. */
-export async function aiDraft(input: DraftInput): Promise<string | null> {
+/** Un texto de la IA (Gemini, o Anthropic si solo está esa clave). `json`: pide la respuesta en JSON. */
+export async function aiComplete(system: string, user: string, opts: { json?: boolean; maxTokens?: number } = {}): Promise<string> {
   const c = useRuntimeConfig()
   const provider = aiProvider()
-  if (!provider) throw createError({ statusCode: 400, message: 'Los borradores con IA no están configurados todavía.' })
-  const { system, user } = draftPrompt(input)
+  if (!provider) throw createError({ statusCode: 400, message: 'La IA no está configurada todavía.' })
   try {
     if (provider === 'gemini') {
       const res = await $fetch(`https://generativelanguage.googleapis.com/v1beta/models/${c.geminiModel}:generateContent`, {
         method: 'POST',
         headers: { 'x-goog-api-key': c.geminiApiKey },
-        body: geminiBody(system, user),
-        timeout: 30_000,
+        body: geminiBody(system, user, opts),
+        timeout: 60_000,
       })
-      return cleanDraft(geminiText(res))
+      return geminiText(res)
     }
     const res = await $fetch<{ content?: { type: string; text?: string }[] }>('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': c.anthropicApiKey, 'anthropic-version': '2023-06-01' },
-      body: { model: c.anthropicModel, max_tokens: 400, system, messages: [{ role: 'user', content: user }] },
-      timeout: 30_000,
+      body: { model: c.anthropicModel, max_tokens: opts.maxTokens ?? 1024, system, messages: [{ role: 'user', content: user }] },
+      timeout: 60_000,
     })
-    return cleanDraft((res.content ?? []).map((x) => x.text ?? '').join(''))
+    return (res.content ?? []).map((x) => x.text ?? '').join('')
   } catch (err: any) {
     const status = err?.status ?? err?.statusCode
     throw createError({
       statusCode: 502,
       message:
         status === 429
-          ? 'La IA llegó a su límite gratuito por ahora. Prueba en un rato o usa "Copiar para Claude".'
+          ? 'La IA llegó a su límite gratuito por ahora. Prueba en un rato.'
           : `La IA no respondió: ${err?.data?.error?.message ?? err?.message ?? 'error desconocido'}.`,
     })
   }
+}
+
+/** Un borrador de respuesta. null si la IA decidió que no conviene responder. */
+export async function aiDraft(input: DraftInput): Promise<string | null> {
+  const { system, user } = draftPrompt(input)
+  return cleanDraft(await aiComplete(system, user, { maxTokens: 1024 }))
+}
+
+/** Cuenta un pedido a la IA y frena si la persona pasó el tope del día. */
+export async function spendAi(userId: string, kind: string) {
+  const used = await dbCountAiToday(userId)
+  if (used >= AI_LIMIT_PER_DAY) {
+    throw createError({ statusCode: 429, message: `Llegaste al tope de ${AI_LIMIT_PER_DAY} pedidos a la IA en 24 horas.` })
+  }
+  await dbLogAi(userId, kind)
 }
